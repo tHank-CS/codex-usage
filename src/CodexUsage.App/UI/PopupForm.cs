@@ -250,22 +250,34 @@ public sealed class PopupForm : Form
             ? "OpenAI Codex"
             : _snapshot.AccountEmail;
 
-        var primaryTitle = _snapshot.Primary is null
-            ? "5-hour limit"
-            : UsageText.WindowLabel(_snapshot.Primary, "Session limit");
-        var secondaryTitle = _snapshot.Secondary is null
-            ? "Weekly limit"
-            : UsageText.WindowLabel(_snapshot.Secondary, "Weekly limit");
-        _primaryMeter.SetData(
-            primaryTitle,
-            _snapshot.Primary,
-            UsageText.ResetDescription(_snapshot.Primary?.ResetsAt, now),
-            _palette);
-        _secondaryMeter.SetData(
-            secondaryTitle,
-            _snapshot.Secondary,
-            UsageText.ResetDescription(_snapshot.Secondary?.ResetsAt, now),
-            _palette);
+        if (_snapshot.HasUnlimitedSession)
+        {
+            _primaryMeter.SetUnlimited("5-hour limit", "No 5-hour cap on this plan", _palette);
+            _secondaryMeter.SetData(
+                "Weekly limit",
+                _snapshot.WeeklyWindow,
+                UsageText.ResetDescription(_snapshot.WeeklyWindow?.ResetsAt, now),
+                _palette);
+        }
+        else
+        {
+            var primaryTitle = _snapshot.Primary is null
+                ? "5-hour limit"
+                : UsageText.WindowLabel(_snapshot.Primary, "Session limit");
+            var secondaryTitle = _snapshot.Secondary is null
+                ? "Weekly limit"
+                : UsageText.WindowLabel(_snapshot.Secondary, "Weekly limit");
+            _primaryMeter.SetData(
+                primaryTitle,
+                _snapshot.Primary,
+                UsageText.ResetDescription(_snapshot.Primary?.ResetsAt, now),
+                _palette);
+            _secondaryMeter.SetData(
+                secondaryTitle,
+                _snapshot.Secondary,
+                UsageText.ResetDescription(_snapshot.Secondary?.ResetsAt, now),
+                _palette);
+        }
 
         var additional = _snapshot.AdditionalLimits.FirstOrDefault();
         _showAdditional = additional is not null;

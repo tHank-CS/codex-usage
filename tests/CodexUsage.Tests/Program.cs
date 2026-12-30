@@ -40,6 +40,7 @@ internal static class Program
             HistoryStoreUpgradesLegacySamplesWithDuration();
             TokenUsageReaderAggregatesPeriodResetAndToday();
             PopupLayoutSurvivesDpiChange();
+            WeeklyOnlyPlanShowsUnlimitedSession();
             HistoryLayoutSurvivesDpiChange();
 
             if (args.Contains("--live", StringComparer.OrdinalIgnoreCase))
@@ -72,6 +73,51 @@ internal static class Program
         ChangeDpi(form, originalDpi);
         form.UpdateState(null, refreshing: false, error: null);
         AssertPopupLayout(form, originalDpi, "after DPI restore");
+    }
+
+    private static void WeeklyOnlyPlanShowsUnlimitedSession()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var weekly = new RateLimitWindow(37, now.AddDays(4), TimeSpan.FromDays(7));
+        var session = new RateLimitWindow(20, now.AddHours(2), TimeSpan.FromHours(5));
+        var weeklyOnly = new UsageSnapshot("pro", weekly, null, null, [], now);
+        var both = new UsageSnapshot("plus", session, weekly, null, [], now);
+        var monthlyOnly = weeklyOnly with { Primary = weekly with { Duration = TimeSpan.FromDays(30) } };
+
+        Equal(true, weeklyOnly.HasUnlimitedSession, "weekly-only plan has no session cap");
+        Equal<RateLimitWindow?>(null, weeklyOnly.SessionWindow, "weekly-only session window");
+        Equal<RateLimitWindow?>(weekly, weeklyOnly.WeeklyWindow, "weekly-only weekly window");
+        Equal("Codex available · 5h ∞ · Week 63%", UsageText.AvailabilitySummary(weeklyOnly), "weekly-only summary");
+        Equal(false, both.HasUnlimitedSession, "two-window plan keeps its session cap");
+        Equal("Codex available · 5h 80% · Week 63%", UsageText.AvailabilitySummary(both), "two-window summary");
+        Equal(false, monthlyOnly.HasUnlimitedSession, "other lone windows are not treated as weekly");
+
+        using var form = new PopupForm(new AppSettings { Theme = ThemeMode.Dark });
+        _ = form.Handle;
+        var palette = ThemePalette.Resolve(ThemeMode.Dark);
+        form.UpdateState(weeklyOnly, refreshing: false, error: null);
+        var meters = form.Controls
+            .OfType<UsageMeterControl>()
+            .Where(meter => meter.Width > 0)
+            .OrderBy(meter => meter.Top)
+            .ToArray();
+        Equal(palette.Success.ToArgb(), BarColor(meters[0], 0.9).ToArgb(), "unlimited session bar is full");
+        Equal(palette.Success.ToArgb(), BarColor(meters[1], 0.3).ToArgb(), "weekly bar shows reported quota");
+        Equal(palette.Border.ToArgb(), BarColor(meters[1], 0.9).ToArgb(), "weekly bar is not full");
+
+        form.UpdateState(both, refreshing: false, error: null);
+        Equal(palette.Border.ToArgb(), BarColor(meters[0], 0.9).ToArgb(), "session bar after plan change");
+    }
+
+    private static Color BarColor(UsageMeterControl meter, double fraction)
+    {
+        using var bitmap = new Bitmap(meter.Width, meter.Height);
+        meter.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+        var scale = meter.DeviceDpi / 96d;
+        var inset = 14 * scale;
+        return bitmap.GetPixel(
+            (int)(inset + ((meter.Width - (inset * 2)) * fraction)),
+            (int)(meter.Height - (11.5 * scale)));
     }
 
     private static void HistoryLayoutSurvivesDpiChange()

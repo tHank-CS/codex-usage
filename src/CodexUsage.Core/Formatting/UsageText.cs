@@ -56,6 +56,15 @@ public static class UsageText
         return $"Resets in {relative} · {local}";
     }
 
+    public static string AvailabilitySummary(UsageSnapshot snapshot)
+    {
+        var session = snapshot.HasUnlimitedSession ? "∞" : FormatPercent(snapshot.SessionWindow);
+        return $"Codex available · 5h {session} · Week {FormatPercent(snapshot.WeeklyWindow)}";
+
+        static string FormatPercent(RateLimitWindow? window)
+            => window is null ? "—" : $"{window.AvailablePercent:0}%";
+    }
+
     public static string PlanLabel(string planType)
     {
         if (string.IsNullOrWhiteSpace(planType) || planType.Equals("unknown", StringComparison.OrdinalIgnoreCase))

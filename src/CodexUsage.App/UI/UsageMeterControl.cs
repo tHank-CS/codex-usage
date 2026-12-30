@@ -11,6 +11,7 @@ public sealed class UsageMeterControl : Control
     private string _title = "Usage";
     private string _detail = "Waiting for Codex";
     private double? _availablePercent;
+    private bool _unlimited;
 
     public UsageMeterControl()
     {
@@ -24,6 +25,7 @@ public sealed class UsageMeterControl : Control
         _title = title;
         _detail = detail;
         _availablePercent = window?.AvailablePercent;
+        _unlimited = false;
         _palette = palette;
         Invalidate();
     }
@@ -33,6 +35,17 @@ public sealed class UsageMeterControl : Control
         _title = title;
         _detail = "Loading usage…";
         _availablePercent = null;
+        _unlimited = false;
+        _palette = palette;
+        Invalidate();
+    }
+
+    public void SetUnlimited(string title, string detail, ThemePalette palette)
+    {
+        _title = title;
+        _detail = detail;
+        _availablePercent = 100;
+        _unlimited = true;
         _palette = palette;
         Invalidate();
     }
@@ -60,7 +73,9 @@ public sealed class UsageMeterControl : Control
 
         graphics.DrawString(_title, titleFont, textBrush, innerLeft, 10f * scale);
 
-        var percentText = _availablePercent is null ? "—" : $"{_availablePercent:0.#}% available";
+        var percentText = _unlimited
+            ? "∞ available"
+            : _availablePercent is null ? "—" : $"{_availablePercent:0.#}% available";
         var percentSize = graphics.MeasureString(percentText, percentFont);
         graphics.DrawString(
             percentText,
