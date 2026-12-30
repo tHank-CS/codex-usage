@@ -130,9 +130,9 @@ internal static class PreviewRenderer
 
         var now = DateTimeOffset.UtcNow;
         var snapshot = new UsageSnapshot(
-            "pro",
-            new RateLimitWindow(0, now.AddHours(2).AddMinutes(18), TimeSpan.FromHours(5)),
+            "prolite",
             new RateLimitWindow(17, now.AddDays(4).AddHours(8), TimeSpan.FromDays(7)),
+            null,
             new CreditsInfo(true, false, 24.50m),
             [
                 new AdditionalRateLimit(

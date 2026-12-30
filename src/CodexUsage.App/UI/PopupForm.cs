@@ -9,18 +9,19 @@ public sealed class PopupForm : Form
 {
     private const int LogicalDpi = 96;
     private const int LogicalWidth = 382;
+    private const string HiddenAccountText = "Account email hidden · Click to show";
 
-    private readonly Label _titleLabel = new();
-    private readonly Label _planLabel = new();
-    private readonly Label _accountLabel = new();
+    private readonly SmoothLabel _titleLabel = new();
+    private readonly SmoothLabel _planLabel = new();
+    private readonly SmoothLabel _accountLabel = new();
     private readonly UsageMeterControl _primaryMeter = new();
     private readonly UsageMeterControl _secondaryMeter = new();
     private readonly UsageMeterControl _additionalMeter = new();
-    private readonly Label _creditsLabel = new();
-    private readonly Label _messageLabel = new();
-    private readonly Label _updatedLabel = new();
-    private readonly Button _refreshButton = new();
-    private readonly Button _settingsButton = new();
+    private readonly SmoothLabel _creditsLabel = new();
+    private readonly SmoothLabel _messageLabel = new();
+    private readonly SmoothLabel _updatedLabel = new();
+    private readonly SmoothButton _refreshButton = new();
+    private readonly SmoothButton _settingsButton = new();
     private readonly System.Windows.Forms.Timer _countdownTimer = new() { Interval = 30_000 };
 
     private ThemePalette _palette;
@@ -29,6 +30,7 @@ public sealed class PopupForm : Form
     private bool _showAdditional;
     private bool _showCredits;
     private bool _showMessage;
+    private bool _showAccountEmail;
     private string? _error;
 
     public PopupForm(AppSettings settings)
@@ -57,6 +59,7 @@ public sealed class PopupForm : Form
         ConfigureButton(_settingsButton, "Settings");
         _refreshButton.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         _settingsButton.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+        _accountLabel.Click += (_, _) => ToggleAccountEmail();
 
         Controls.AddRange(
         [
@@ -74,7 +77,16 @@ public sealed class PopupForm : Form
         ]);
 
         _countdownTimer.Tick += (_, _) => RefreshDisplayText();
-        VisibleChanged += (_, _) => _countdownTimer.Enabled = Visible;
+        VisibleChanged += (_, _) =>
+        {
+            _countdownTimer.Enabled = Visible;
+            if (!Visible)
+            {
+                // Every time the popup opens, the address starts hidden again.
+                _showAccountEmail = false;
+                RefreshAccountLabel();
+            }
+        };
         Deactivate += (_, _) => Hide();
         KeyDown += (_, eventArgs) =>
         {
@@ -229,7 +241,7 @@ public sealed class PopupForm : Form
         if (_snapshot is null)
         {
             _planLabel.Text = "CODEX";
-            _accountLabel.Text = "Uses your existing Codex sign-in";
+            RefreshAccountLabel();
             _primaryMeter.SetLoading("5-hour limit", _palette);
             _secondaryMeter.SetLoading("Weekly limit", _palette);
             _showAdditional = false;
@@ -245,27 +257,37 @@ public sealed class PopupForm : Form
         }
 
         var now = DateTimeOffset.Now;
-        _planLabel.Text = UsageText.PlanLabel(_snapshot.PlanType).ToUpperInvariant();
-        _accountLabel.Text = string.IsNullOrWhiteSpace(_snapshot.AccountEmail)
-            ? "OpenAI Codex"
-            : _snapshot.AccountEmail;
+        _planLabel.Text = UsageText.PlanBadge(_snapshot.PlanType);
+        RefreshAccountLabel();
 
-        var primaryTitle = _snapshot.Primary is null
-            ? "5-hour limit"
-            : UsageText.WindowLabel(_snapshot.Primary, "Session limit");
-        var secondaryTitle = _snapshot.Secondary is null
-            ? "Weekly limit"
-            : UsageText.WindowLabel(_snapshot.Secondary, "Weekly limit");
-        _primaryMeter.SetData(
-            primaryTitle,
-            _snapshot.Primary,
-            UsageText.ResetDescription(_snapshot.Primary?.ResetsAt, now),
-            _palette);
-        _secondaryMeter.SetData(
-            secondaryTitle,
-            _snapshot.Secondary,
-            UsageText.ResetDescription(_snapshot.Secondary?.ResetsAt, now),
-            _palette);
+        if (_snapshot.HasUnlimitedSession)
+        {
+            _primaryMeter.SetUnlimited("5-hour limit", "No 5-hour cap on this plan", _palette);
+            _secondaryMeter.SetData(
+                "Weekly limit",
+                _snapshot.WeeklyWindow,
+                UsageText.ResetDescription(_snapshot.WeeklyWindow?.ResetsAt, now),
+                _palette);
+        }
+        else
+        {
+            var primaryTitle = _snapshot.Primary is null
+                ? "5-hour limit"
+                : UsageText.WindowLabel(_snapshot.Primary, "Session limit");
+            var secondaryTitle = _snapshot.Secondary is null
+                ? "Weekly limit"
+                : UsageText.WindowLabel(_snapshot.Secondary, "Weekly limit");
+            _primaryMeter.SetData(
+                primaryTitle,
+                _snapshot.Primary,
+                UsageText.ResetDescription(_snapshot.Primary?.ResetsAt, now),
+                _palette);
+            _secondaryMeter.SetData(
+                secondaryTitle,
+                _snapshot.Secondary,
+                UsageText.ResetDescription(_snapshot.Secondary?.ResetsAt, now),
+                _palette);
+        }
 
         var additional = _snapshot.AdditionalLimits.FirstOrDefault();
         _showAdditional = additional is not null;
@@ -287,6 +309,29 @@ public sealed class PopupForm : Form
         _showMessage = !string.IsNullOrWhiteSpace(_messageLabel.Text);
         _messageLabel.Visible = _showMessage;
         _updatedLabel.Text = $"Updated {_snapshot.FetchedAt.ToLocalTime():h:mm tt}";
+    }
+
+    private void ToggleAccountEmail()
+    {
+        if (string.IsNullOrWhiteSpace(_snapshot?.AccountEmail))
+        {
+            return;
+        }
+
+        _showAccountEmail = !_showAccountEmail;
+        RefreshAccountLabel();
+    }
+
+    private void RefreshAccountLabel()
+    {
+        var email = _snapshot?.AccountEmail;
+        var hasEmail = !string.IsNullOrWhiteSpace(email);
+        _accountLabel.Cursor = hasEmail ? Cursors.Hand : Cursors.Default;
+        _accountLabel.Text = _snapshot is null
+            ? "Uses your existing Codex sign-in"
+            : !hasEmail
+                ? "OpenAI Codex"
+                : _showAccountEmail ? email : HiddenAccountText;
     }
 
     private void LayoutContent()
@@ -341,14 +386,14 @@ public sealed class PopupForm : Form
     private void ConfigureLabel(Label label, float size, FontStyle style)
     {
         label.AutoEllipsis = true;
-        label.Font = new Font("Segoe UI", size, style);
+        label.Font = AppFonts.Create(size, style);
         label.UseMnemonic = false;
     }
 
     private static void ConfigureButton(Button button, string text)
     {
         button.Text = text;
-        button.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
+        button.Font = AppFonts.Create(8.5f);
         button.FlatStyle = FlatStyle.Flat;
         button.Cursor = Cursors.Hand;
         button.TabStop = false;

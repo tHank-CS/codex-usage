@@ -7,7 +7,8 @@ It is intentionally Codex-only. There are no provider plugins, browser-cookie im
 ## Features
 
 - Supersampled, anti-aliased system-tray meter with an original six-lobed contour showing the least available Codex quota window; a fresh window is `100` and fully filled.
-- Compact popup with available percentages for the 5-hour and weekly windows, reset countdowns, plan, and credits when available.
+- Compact popup with available percentages for the 5-hour and weekly windows, reset countdowns, plan, and credits when available. The account email stays hidden until you click it, and hides again when the popup closes.
+- Plans without a 5-hour cap keep the same two-row layout: the 5-hour row shows `∞ available` with an always-full neon bar, and the weekly row shows the real quota.
 - Persistent 24-hour, 7-day, 30-day, and 90-day history charts, with per-point hover details, reset markers, and a usage forecast that projects to zero or the next reset, opened from the tray's right-click menu. Forecasts that exhaust quota early include their lead time; safer forecasts show the expected quota remaining at reset.
 - Activity-aware forecasts learn the local hours when quota has historically decreased and exclude observed off hours from the pace. The checkbox switches between flat off-hour segments on a uniform time axis and an active-time view that collapses those intervals. A gap bounded by equal quota readings is treated as assumed flat time (including overnight); otherwise, the forecast falls back to elapsed time until all 24 clock hours have evidence.
 - Local Codex token totals for the selected chart period, the current primary quota window since reset, and today. They load in the background with a progress indicator; the reader parses only token counter events in local Codex session files, never conversation messages.
@@ -15,6 +16,7 @@ It is intentionally Codex-only. There are no provider plugins, browser-cookie im
 - Manual refresh plus configurable 1, 2, 5, 15, or 30 minute polling.
 - Optional Windows notifications when available quota drops to 30%, 20%, 10%, or 0%.
 - System, dark, and light themes.
+- Smooth, unhinted text at any display scale. HarmonyOS Sans SC is used when it is installed; otherwise the app falls back to Segoe UI Variable, Microsoft YaHei UI, or Segoe UI.
 - Optional per-user launch at sign-in; no administrator access required.
 - Single-instance behavior with self-contained and smaller .NET-dependent single-file builds.
 

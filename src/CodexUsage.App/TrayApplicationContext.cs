@@ -61,7 +61,11 @@ public sealed class TrayApplicationContext : ApplicationContext
         var quitItem = new ToolStripMenuItem("Quit");
         quitItem.Click += (_, _) => ExitApplication();
 
-        var menu = new ContextMenuStrip();
+        var menu = new ContextMenuStrip
+        {
+            Font = AppFonts.Create(9f),
+            Renderer = new SmoothMenuRenderer(),
+        };
         menu.Items.AddRange(
         [
             _refreshMenuItem,
@@ -236,9 +240,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             return "Codex Usage \u00B7 Loading\u2026";
         }
 
-        var session = _snapshot.Primary is null ? "—" : $"{_snapshot.Primary.AvailablePercent:0}%";
-        var weekly = _snapshot.Secondary is null ? "—" : $"{_snapshot.Secondary.AvailablePercent:0}%";
-        var tooltip = $"Codex available · 5h {session} · Week {weekly}";
+        var tooltip = UsageText.AvailabilitySummary(_snapshot);
         return tooltip.Length <= 63 ? tooltip : tooltip[..63];
     }
 
@@ -252,8 +254,8 @@ public sealed class TrayApplicationContext : ApplicationContext
         var threshold = _settings.NotificationThresholdPercent;
         var windows = new[]
         {
-            (Name: "5-hour", Current: current.Primary, Previous: previous?.Primary),
-            (Name: "weekly", Current: current.Secondary, Previous: previous?.Secondary),
+            (Name: "5-hour", Current: current.SessionWindow, Previous: previous?.SessionWindow),
+            (Name: "weekly", Current: current.WeeklyWindow, Previous: previous?.WeeklyWindow),
         };
 
         foreach (var window in windows)
