@@ -4,27 +4,31 @@ namespace CodexUsage.App.UI;
 
 public sealed class SettingsForm : Form
 {
-    private readonly ComboBox _refreshInterval = new();
-    private readonly ComboBox _notificationThreshold = new();
-    private readonly ComboBox _theme = new();
-    private readonly CheckBox _notifications = new();
-    private readonly CheckBox _launchAtStartup = new();
-    private readonly Button _saveButton = new();
-    private readonly Button _cancelButton = new();
+    private const int LogicalDpi = 96;
+
+    private readonly SmoothComboBox _refreshInterval = new();
+    private readonly SmoothComboBox _notificationThreshold = new();
+    private readonly SmoothComboBox _theme = new();
+    private readonly SmoothCheckBox _notifications = new();
+    private readonly SmoothCheckBox _launchAtStartup = new();
+    private readonly SmoothButton _saveButton = new();
+    private readonly SmoothButton _cancelButton = new();
     private readonly ThemePalette _palette;
 
     public SettingsForm(AppSettings settings, bool launchAtStartup)
     {
         _palette = ThemePalette.Resolve(settings.Theme);
+        SuspendLayout();
         Text = "Codex Usage settings";
+        AutoScaleDimensions = new SizeF(LogicalDpi, LogicalDpi);
+        AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(430, 322);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9f);
+        Font = AppFonts.Create(9f);
         BackColor = _palette.Background;
         ForeColor = _palette.Text;
 
@@ -42,12 +46,10 @@ public sealed class SettingsForm : Form
         Controls.Add(heading);
         Controls.Add(caption);
         AddRow("Refresh every", _refreshInterval, 88);
-        _refreshInterval.DropDownStyle = ComboBoxStyle.DropDownList;
         _refreshInterval.Items.AddRange(["1 minute", "2 minutes", "5 minutes", "15 minutes", "30 minutes"]);
         _refreshInterval.SelectedIndex = Array.IndexOf(new[] { 1, 2, 5, 15, 30 }, settings.RefreshIntervalMinutes);
 
         AddRow("Theme", _theme, 130);
-        _theme.DropDownStyle = ComboBoxStyle.DropDownList;
         _theme.Items.AddRange(["System", "Dark", "Light"]);
         _theme.SelectedIndex = (int)settings.Theme;
 
@@ -57,7 +59,6 @@ public sealed class SettingsForm : Form
         StyleCheckBox(_notifications);
         Controls.Add(_notifications);
 
-        _notificationThreshold.DropDownStyle = ComboBoxStyle.DropDownList;
         _notificationThreshold.Items.AddRange(["30%", "20%", "10%", "0%"]);
         _notificationThreshold.SetBounds(315, 176, 92, 28);
         _notificationThreshold.SelectedIndex = Array.IndexOf(
@@ -90,6 +91,7 @@ public sealed class SettingsForm : Form
 
         AcceptButton = _saveButton;
         CancelButton = _cancelButton;
+        ResumeLayout(performLayout: true);
     }
 
     public AppSettings SelectedSettings
@@ -121,11 +123,11 @@ public sealed class SettingsForm : Form
 
     private Label CreateLabel(string text, int x, int y, int width, int height, bool bold, float size)
     {
-        return new Label
+        return new SmoothLabel
         {
             Text = text,
             Bounds = new Rectangle(x, y, width, height),
-            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
+            Font = AppFonts.Create(size, bold ? FontStyle.Bold : FontStyle.Regular),
             ForeColor = _palette.Text,
             BackColor = Color.Transparent,
         };
@@ -135,7 +137,6 @@ public sealed class SettingsForm : Form
     {
         comboBox.BackColor = _palette.Card;
         comboBox.ForeColor = _palette.Text;
-        comboBox.FlatStyle = FlatStyle.Flat;
     }
 
     private void StyleCheckBox(CheckBox checkBox)

@@ -13,16 +13,16 @@ public sealed class HistoryForm : Form
     private const int LogicalMinimumWidth = 640;
     private const int LogicalMinimumHeight = 400;
 
-    private readonly Label _titleLabel = new();
-    private readonly Label _subtitleLabel = new();
-    private readonly Label _rangeLabel = new();
-    private readonly Button _rangeButton = new();
-    private readonly CheckBox _offHoursCheckBox = new();
+    private readonly SmoothLabel _titleLabel = new();
+    private readonly SmoothLabel _subtitleLabel = new();
+    private readonly SmoothLabel _rangeLabel = new();
+    private readonly SmoothButton _rangeButton = new();
+    private readonly SmoothCheckBox _offHoursCheckBox = new();
     private readonly ContextMenuStrip _rangeMenu = new();
     private readonly UsageHistoryChart _chart = new();
-    private readonly Label _tokenSummaryLabel = new();
+    private readonly SmoothLabel _tokenSummaryLabel = new();
     private readonly ProgressBar _tokenProgress = new();
-    private readonly Label _statusLabel = new();
+    private readonly SmoothLabel _statusLabel = new();
     private readonly Func<
         DateTimeOffset,
         DateTimeOffset,
@@ -67,14 +67,14 @@ public sealed class HistoryForm : Form
         ClientSize = new Size(LogicalClientWidth, LogicalClientHeight);
         MinimumSize = new Size(LogicalMinimumWidth, LogicalMinimumHeight);
         StartPosition = FormStartPosition.CenterScreen;
-        Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+        Font = AppFonts.Create(9f);
 
         _titleLabel.Text = "Usage history";
-        _titleLabel.Font = new Font("Segoe UI", 17f, FontStyle.Bold);
+        _titleLabel.Font = AppFonts.Create(17f, FontStyle.Bold);
         _titleLabel.AutoSize = false;
 
         _subtitleLabel.Text = "▲ marks a reset; dashed red projects zero at the average pace since reset.";
-        _subtitleLabel.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+        _subtitleLabel.Font = AppFonts.Create(9f);
         _subtitleLabel.AutoEllipsis = true;
 
         _offHoursCheckBox.Text = "Show off-hour flats";
@@ -89,12 +89,14 @@ public sealed class HistoryForm : Form
         _rangeLabel.TextAlign = ContentAlignment.MiddleRight;
 
         _rangeButton.Text = $"{_selectedRange.Label}  ▾";
-        _rangeButton.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+        _rangeButton.Font = AppFonts.Create(9f);
         _rangeButton.FlatStyle = FlatStyle.Flat;
         _rangeButton.Cursor = Cursors.Hand;
         _rangeButton.Click += (_, _) => _rangeMenu.Show(
             _rangeButton,
             new Point(0, _rangeButton.Height));
+        _rangeMenu.Font = AppFonts.Create(9f);
+        _rangeMenu.Renderer = new SmoothMenuRenderer();
         foreach (var option in _rangeOptions)
         {
             var item = new ToolStripMenuItem(option.Label)

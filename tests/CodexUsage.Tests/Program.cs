@@ -14,6 +14,8 @@ namespace CodexUsage.Tests;
 internal static class Program
 {
     private const uint WmDpiChanged = 0x02E0;
+    private const uint WmLeftButtonDown = 0x0201;
+    private const uint WmLeftButtonUp = 0x0202;
     private static int _assertions;
 
     [STAThread]
@@ -40,6 +42,8 @@ internal static class Program
             HistoryStoreUpgradesLegacySamplesWithDuration();
             TokenUsageReaderAggregatesPeriodResetAndToday();
             PopupLayoutSurvivesDpiChange();
+            PopupHidesAccountEmailUntilClicked();
+            WeeklyOnlyPlanShowsUnlimitedSession();
             HistoryLayoutSurvivesDpiChange();
 
             if (args.Contains("--live", StringComparer.OrdinalIgnoreCase))
@@ -72,6 +76,106 @@ internal static class Program
         ChangeDpi(form, originalDpi);
         form.UpdateState(null, refreshing: false, error: null);
         AssertPopupLayout(form, originalDpi, "after DPI restore");
+    }
+
+    private static void PopupHidesAccountEmailUntilClicked()
+    {
+        const string email = "developer@example.com";
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = new UsageSnapshot(
+            "prolite",
+            new RateLimitWindow(10, now.AddDays(4), TimeSpan.FromDays(7)),
+            null,
+            null,
+            [],
+            now,
+            email);
+        using var form = new PopupForm(new AppSettings { Theme = ThemeMode.Dark });
+        form.Location = new Point(-10_000, -10_000);
+        form.Show();
+        form.UpdateState(snapshot, refreshing: false, error: null);
+
+        var accountLabel = form.Controls
+            .OfType<Label>()
+            .Single(label => label.Text.StartsWith("Account email hidden", StringComparison.Ordinal));
+        Equal(false, form.Controls.Cast<Control>().Any(control => control.Text.Contains(email)), "email hidden by default");
+        Equal(true, form.Controls.OfType<Label>().Any(label => label.Text == "Pro100"), "popup plan badge");
+
+        Click(accountLabel);
+        Equal(email, accountLabel.Text, "email after click");
+        form.UpdateState(snapshot, refreshing: false, error: null);
+        Equal(email, accountLabel.Text, "email stays visible across refresh");
+
+        Click(accountLabel);
+        Equal(false, accountLabel.Text.Contains(email), "email hidden after second click");
+
+        Click(accountLabel);
+        Equal(email, accountLabel.Text, "email shown before closing");
+        form.Hide();
+        form.Show();
+        Equal(false, accountLabel.Text.Contains(email), "email hidden after reopening");
+
+        form.UpdateState(snapshot with { AccountEmail = null }, refreshing: false, error: null);
+        Click(accountLabel);
+        Equal("OpenAI Codex", accountLabel.Text, "account label without email");
+    }
+
+    private static void WeeklyOnlyPlanShowsUnlimitedSession()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var weekly = new RateLimitWindow(37, now.AddDays(4), TimeSpan.FromDays(7));
+        var session = new RateLimitWindow(20, now.AddHours(2), TimeSpan.FromHours(5));
+        var weeklyOnly = new UsageSnapshot("prolite", weekly, null, null, [], now);
+        var both = new UsageSnapshot("plus", session, weekly, null, [], now);
+        var monthlyOnly = weeklyOnly with { Primary = weekly with { Duration = TimeSpan.FromDays(30) } };
+
+        Equal(true, weeklyOnly.HasUnlimitedSession, "weekly-only plan has no session cap");
+        Equal<RateLimitWindow?>(null, weeklyOnly.SessionWindow, "weekly-only session window");
+        Equal<RateLimitWindow?>(weekly, weeklyOnly.WeeklyWindow, "weekly-only weekly window");
+        Equal(63d, weeklyOnly.LowestAvailablePercent, "weekly-only lowest quota");
+        Equal("Codex available · 5h ∞ · Week 63%", UsageText.AvailabilitySummary(weeklyOnly), "weekly-only summary");
+        Equal(false, both.HasUnlimitedSession, "two-window plan keeps its session cap");
+        Equal("Codex available · 5h 80% · Week 63%", UsageText.AvailabilitySummary(both), "two-window summary");
+        Equal(false, monthlyOnly.HasUnlimitedSession, "other lone windows are not treated as weekly");
+
+        using var form = new PopupForm(new AppSettings { Theme = ThemeMode.Dark });
+        _ = form.Handle;
+        var palette = ThemePalette.Resolve(ThemeMode.Dark);
+        form.UpdateState(weeklyOnly, refreshing: false, error: null);
+        var meters = form.Controls
+            .OfType<UsageMeterControl>()
+            .Where(meter => meter.Width > 0)
+            .OrderBy(meter => meter.Top)
+            .ToArray();
+        Equal(true, IsCloseTo(palette.UnlimitedGradient[0], BarColor(meters[0], 0.03)), "unlimited bar left color");
+        Equal(true, IsCloseTo(palette.UnlimitedGradient[^1], BarColor(meters[0], 0.97)), "unlimited bar is full");
+        Equal(palette.Success.ToArgb(), BarColor(meters[1], 0.3).ToArgb(), "weekly bar shows real quota");
+        Equal(palette.Border.ToArgb(), BarColor(meters[1], 0.9).ToArgb(), "weekly bar is not full");
+
+        form.UpdateState(both, refreshing: false, error: null);
+        Equal(palette.Success.ToArgb(), BarColor(meters[0], 0.3).ToArgb(), "session bar after plan change");
+    }
+
+    private static Color BarColor(UsageMeterControl meter, double fraction)
+    {
+        using var bitmap = new Bitmap(meter.Width, meter.Height);
+        meter.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+        var scale = meter.DeviceDpi / 96d;
+        var inset = 14 * scale;
+        return bitmap.GetPixel(
+            (int)(inset + ((meter.Width - (inset * 2)) * fraction)),
+            (int)(meter.Height - (11.5 * scale)));
+    }
+
+    private static bool IsCloseTo(Color expected, Color actual)
+        => Math.Abs(expected.R - actual.R) < 40
+            && Math.Abs(expected.G - actual.G) < 40
+            && Math.Abs(expected.B - actual.B) < 40;
+
+    private static void Click(Control control)
+    {
+        SendMessage(control.Handle, WmLeftButtonDown, new IntPtr(1), IntPtr.Zero);
+        SendMessage(control.Handle, WmLeftButtonUp, IntPtr.Zero, IntPtr.Zero);
     }
 
     private static void HistoryLayoutSurvivesDpiChange()
@@ -235,6 +339,13 @@ internal static class Program
         IntPtr wParam,
         ref NativeRectangle lParam);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(
+        IntPtr windowHandle,
+        uint message,
+        IntPtr wParam,
+        IntPtr lParam);
+
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NativeRectangle(int Left, int Top, int Right, int Bottom);
 
@@ -355,6 +466,10 @@ internal static class Program
         Equal("5-hour limit", UsageText.WindowLabel(window, "Session"), "window label");
         Contains("2h 5m", UsageText.ResetDescription(window.ResetsAt, now), "reset relative");
         Equal("Free Workspace", UsageText.PlanLabel("free_workspace"), "plan label");
+        Equal("Pro100", UsageText.PlanLabel("prolite"), "10x Pro plan label");
+        Equal("Pro100", UsageText.PlanBadge("pro_lite"), "10x Pro plan badge");
+        Equal("PRO", UsageText.PlanBadge("pro"), "Pro plan badge");
+        Equal("PLUS", UsageText.PlanBadge("plus"), "Plus plan badge");
     }
 
     private static void HistoryDetectsRestoredQuota()

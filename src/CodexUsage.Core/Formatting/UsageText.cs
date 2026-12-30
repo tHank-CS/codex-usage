@@ -5,6 +5,8 @@ namespace CodexUsage.Formatting;
 
 public static class UsageText
 {
+    private const string Pro100Label = "Pro100";
+
     public static string WindowLabel(RateLimitWindow window, string fallback)
         => WindowLabel(window.Duration, fallback);
 
@@ -56,6 +58,15 @@ public static class UsageText
         return $"Resets in {relative} · {local}";
     }
 
+    public static string AvailabilitySummary(UsageSnapshot snapshot)
+    {
+        var session = snapshot.HasUnlimitedSession ? "∞" : FormatPercent(snapshot.SessionWindow);
+        return $"Codex available · 5h {session} · Week {FormatPercent(snapshot.WeeklyWindow)}";
+
+        static string FormatPercent(RateLimitWindow? window)
+            => window is null ? "—" : $"{window.AvailablePercent:0}%";
+    }
+
     public static string PlanLabel(string planType)
     {
         if (string.IsNullOrWhiteSpace(planType) || planType.Equals("unknown", StringComparison.OrdinalIgnoreCase))
@@ -63,10 +74,22 @@ public static class UsageText
             return "Codex";
         }
 
+        // The service reports the 10x Pro tier under its internal name.
+        if (planType.Replace("_", string.Empty).Equals("prolite", StringComparison.OrdinalIgnoreCase))
+        {
+            return Pro100Label;
+        }
+
         return planType.Replace('_', ' ') switch
         {
             var text when text.Length == 0 => "Codex",
             var text => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(text),
         };
+    }
+
+    public static string PlanBadge(string planType)
+    {
+        var label = PlanLabel(planType);
+        return label == Pro100Label ? label : label.ToUpperInvariant();
     }
 }

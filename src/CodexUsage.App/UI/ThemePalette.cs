@@ -55,6 +55,23 @@ public sealed record ThemePalette(
                 Color.FromArgb(206, 48, 48));
     }
 
+    /// <summary>Left-to-right stops for the bar of a limit that never runs out.</summary>
+    public Color[] UnlimitedGradient => IsDark
+        ?
+        [
+            Color.FromArgb(0, 229, 255),
+            Color.FromArgb(64, 124, 255),
+            Color.FromArgb(166, 77, 255),
+            Color.FromArgb(255, 56, 178),
+        ]
+        :
+        [
+            Color.FromArgb(0, 184, 219),
+            Color.FromArgb(48, 102, 245),
+            Color.FromArgb(146, 56, 240),
+            Color.FromArgb(236, 34, 154),
+        ];
+
     public Color AvailabilityColor(double percent)
     {
         return percent switch

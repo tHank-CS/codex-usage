@@ -8,6 +8,8 @@ public sealed record RateLimitWindow(
     public double UsedPercentClamped => Math.Clamp(UsedPercent, 0, 100);
 
     public double AvailablePercent => 100 - UsedPercentClamped;
+
+    public bool IsWeekly => Duration is { TotalDays: >= 6.5 and <= 7.5 };
 }
 
 public sealed record CreditsInfo(
@@ -29,6 +31,13 @@ public sealed record UsageSnapshot(
     DateTimeOffset FetchedAt,
     string? AccountEmail = null)
 {
+    /// <summary>The service reports a lone weekly window for plans that have no 5-hour cap.</summary>
+    public bool HasUnlimitedSession => Secondary is null && Primary is { IsWeekly: true };
+
+    public RateLimitWindow? SessionWindow => HasUnlimitedSession ? null : Primary;
+
+    public RateLimitWindow? WeeklyWindow => HasUnlimitedSession ? Primary : Secondary;
+
     public double LowestAvailablePercent
     {
         get
